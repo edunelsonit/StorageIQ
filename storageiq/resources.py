@@ -7,7 +7,7 @@ from .config import APP_DIR
 
 def mounted_drives():
     """Return mounted drive partitions with unique, normalized mount points."""
-    partitions = psutil.disk_partitions(all=True)
+    partitions = psutil.disk_partitions(all=False)
     drives = []
     seen = set()
 

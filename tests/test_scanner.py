@@ -16,13 +16,20 @@ def test_mounted_drives_are_unique_and_normalized(tmp_path, monkeypatch):
 
     first = str(tmp_path)
     second = str(tmp_path / ".")
+    requested = []
+
+    def list_partitions(*, all):
+        requested.append(all)
+        return [Partition(first), Partition(second)]
+
     monkeypatch.setattr(
         "storageiq.resources.psutil.disk_partitions",
-        lambda all: [Partition(first), Partition(second)],
+        list_partitions,
     )
 
     drives = mounted_drives()
 
+    assert requested == [False]
     assert len(drives) == 1
 
 def test_duplicate_detection(tmp_path, monkeypatch):
