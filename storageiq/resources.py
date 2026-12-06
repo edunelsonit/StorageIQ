@@ -5,6 +5,26 @@ import psutil
 from .config import APP_DIR
 
 
+def mounted_drives():
+    """Return mounted drive partitions with unique, normalized mount points."""
+    partitions = psutil.disk_partitions(all=True)
+    drives = []
+    seen = set()
+
+    for partition in partitions:
+        mountpoint = getattr(partition, "mountpoint", "")
+        if not mountpoint:
+            continue
+        normalized = os.path.abspath(os.path.normpath(os.path.expanduser(mountpoint)))
+        key = os.path.normcase(normalized)
+        if key in seen:
+            continue
+        seen.add(key)
+        drives.append((partition, normalized))
+
+    return drives
+
+
 def resource_snapshot(paths=()):
     memory = psutil.virtual_memory()
     disks = {}

@@ -26,7 +26,7 @@ from .analyzer import (
 from .actions import quarantine_file, list_quarantine, restore_item, permanently_delete
 from .config import load_config, save_config
 from .privileges import is_admin, relaunch_elevated
-from .resources import resource_snapshot
+from .resources import mounted_drives, resource_snapshot
 from .recommendations import recommendations, record_feedback
 
 APP_STYLESHEET = """
@@ -401,28 +401,34 @@ class MainWindow(QMainWindow):
         self._add_root(str(Path.home()))
     def add_drive(self):
         try:
-            partitions=[part for part in psutil.disk_partitions(all=False) if part.mountpoint]
+            drives=mounted_drives()
         except (OSError, psutil.Error) as exc:
             QMessageBox.warning(self,"Drive list unavailable",f"Could not list mounted drives: {exc}")
             return
-        if not partitions:
+        if not drives:
             QMessageBox.information(self,"No mounted drives","No mounted drives were found. You can still add a folder.")
             return
         choices=[]
-        for part in partitions:
-            details=f"{part.mountpoint} — {part.device} ({part.fstype or 'unknown filesystem'})"
+        choices_to_drives={}
+        for part,mountpoint in drives:
+            details=f"{mountpoint} — {part.device} ({part.fstype or 'unknown filesystem'})"
             while details in choices:
                 details += " *"
             choices.append(details)
+            choices_to_drives[details]=mountpoint
         selected,accepted=QInputDialog.getItem(
             self,"Select drive","Choose the mounted drive to scan:",choices,0,False
         )
-        if accepted:
-            self._add_root(partitions[choices.index(selected)].mountpoint)
+        if accepted and selected in choices_to_drives:
+            self._add_root(choices_to_drives[selected])
     def _add_root(self,path):
-        if path and path not in self.roots:
-            self.roots.append(path)
-            self.roots_list.addItem(path)
+        if not path:
+            return
+        normalized=os.path.abspath(os.path.normpath(os.path.expanduser(path)))
+        keys={os.path.normcase(os.path.normpath(os.path.abspath(root))) for root in self.roots}
+        if os.path.normcase(normalized) not in keys:
+            self.roots.append(normalized)
+            self.roots_list.addItem(normalized)
             self.root_label.setText(f"{len(self.roots)} location(s) selected")
     def remove_root(self):
         row=self.roots_list.currentRow()

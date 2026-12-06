@@ -5,6 +5,25 @@ from storageiq.db import init_db, connect
 from storageiq.scanner import scan_roots
 from storageiq.analyzer import duplicate_groups, folder_duplicate_groups
 from storageiq import actions
+from storageiq.resources import mounted_drives
+
+def test_mounted_drives_are_unique_and_normalized(tmp_path, monkeypatch):
+    class Partition:
+        def __init__(self, mountpoint, device="/dev/test", fstype="ext4"):
+            self.mountpoint = mountpoint
+            self.device = device
+            self.fstype = fstype
+
+    first = str(tmp_path)
+    second = str(tmp_path / ".")
+    monkeypatch.setattr(
+        "storageiq.resources.psutil.disk_partitions",
+        lambda all: [Partition(first), Partition(second)],
+    )
+
+    drives = mounted_drives()
+
+    assert len(drives) == 1
 
 def test_duplicate_detection(tmp_path, monkeypatch):
     home = tmp_path / "home"
